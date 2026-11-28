@@ -62,15 +62,19 @@ bool PcintEcho::attachPin(uint8_t arduino_pin, EchoCaptureSlot* slot) {
     }
 
 #if defined(__AVR__)
-    volatile uint8_t* pcicr_reg = digitalPinToPCICR(arduino_pin);
-    volatile uint8_t* pcmsk_reg = digitalPinToPCMSK(arduino_pin);
+    if (arduino_pin > 21) {
+        return false;
+    }
+    const int pin_idx = static_cast<int>(arduino_pin);
+    volatile uint8_t* pcicr_reg = digitalPinToPCICR(pin_idx);
+    volatile uint8_t* pcmsk_reg = digitalPinToPCMSK(pin_idx);
     if (pcicr_reg == nullptr || pcmsk_reg == nullptr) {
         return false;
     }
 
-    const uint8_t pcicr_bit = digitalPinToPCICRbit(arduino_pin);  // 0=B, 1=C, 2=D
-    const uint8_t pcmsk_bit = digitalPinToPCMSKbit(arduino_pin);
-    const uint8_t port = digitalPinToPort(arduino_pin);
+    const uint8_t pcicr_bit = digitalPinToPCICRbit(pin_idx);  // 0=B, 1=C, 2=D
+    const uint8_t pcmsk_bit = digitalPinToPCMSKbit(pin_idx);
+    const uint8_t port = digitalPinToPort(pin_idx);
     volatile uint8_t* pin_reg = portInputRegister(port);
     if (pcicr_bit >= 3 || pin_reg == nullptr) {
         return false;
