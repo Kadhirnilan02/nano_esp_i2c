@@ -1,42 +1,38 @@
 #pragma once
 
-#include <stdint.h>
-
-#if defined(__AVR__)
-#include <avr/interrupt.h>
-#endif
+#if defined(ARDUINO)
+#include <Arduino.h>
 
 namespace hal {
 
+extern portMUX_TYPE g_mux;  // Defined in hal/critical_section.cpp
+
 /**
- * @brief RAII critical-section guard that prevents ISR preemption during
- *        short multi-byte shared-memory copies (e.g., 10-byte SensorSnapshot).
+ * @brief RAII critical-section guard (FreeRTOS spinlock on dual-core ESP32).
  *
- * Uses SREG save/restore on AVR so it is safe to nest or call from an ISR
- * where interrupts are already disabled.
+ * Keeps loop(), interrupts, and the I2C slave task mutually exclusive during
+ * short multi-byte shared-memory copies.
  */
 class CriticalSection {
 public:
-    CriticalSection() {
-#if defined(__AVR__)
-        sreg_ = SREG;
-        cli();
-#endif
-    }
-
-    ~CriticalSection() {
-#if defined(__AVR__)
-        SREG = sreg_;
-#endif
-    }
+    CriticalSection() { portENTER_CRITICAL(&g_mux); }
+    ~CriticalSection() { portEXIT_CRITICAL(&g_mux); }
 
     CriticalSection(const CriticalSection&) = delete;
     CriticalSection& operator=(const CriticalSection&) = delete;
-
-private:
-#if defined(__AVR__)
-    uint8_t sreg_ = 0;
-#endif
 };
 
 }  // namespace hal
+
+#else
+
+namespace hal {
+
+struct CriticalSection {
+    CriticalSection() = default;
+    ~CriticalSection() {}  // Non-trivial dtor avoids -Wunused-variable in host tests.
+};
+
+}  // namespace hal
+
+#endif

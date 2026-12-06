@@ -30,7 +30,7 @@ public:
 
     const uint8_t* responseData() const { return tx_buf_; }
     uint8_t        responseLength() const { return tx_len_; }
-    uint8_t        lastError() const { return last_error_; }
+    uint8_t        lastError() const;
 
 private:
     void buildDeviceInfo(uint32_t now_ms);

@@ -1,5 +1,6 @@
 #include "protocol/i2c_protocol.h"
 #include <string.h>
+#include "hal/critical_section.h"
 #include "node_config.h"
 #include "protocol/crc8.h"
 
@@ -11,13 +12,22 @@ I2cProtocol::I2cProtocol(const sensors::SensorManager& manager)
 }
 
 void I2cProtocol::reset(uint32_t now_ms) {
-    last_cmd_ = REG_DEVICE_INFO;
-    last_error_ = ERR_NONE;
-    error_cmd_ = 0;
+    {
+        hal::CriticalSection lock;
+        last_cmd_ = REG_DEVICE_INFO;
+        last_error_ = ERR_NONE;
+        error_cmd_ = 0;
+    }
     buildDeviceInfo(now_ms);
 }
 
+uint8_t I2cProtocol::lastError() const {
+    hal::CriticalSection lock;
+    return last_error_;
+}
+
 void I2cProtocol::setError(uint8_t cmd, ProtoErrorCode err) {
+    hal::CriticalSection lock;
     last_error_ = err;
     error_cmd_ = cmd;
 }
@@ -68,11 +78,19 @@ void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t 
             break;
         }
 
-        case REG_ERROR_STATUS:
-            buildErrorPacket(error_cmd_, static_cast<ProtoErrorCode>(last_error_));
-            last_error_ = ERR_NONE;
-            error_cmd_ = 0;
+        case REG_ERROR_STATUS: {
+            uint8_t err_cmd = 0;
+            uint8_t err_code = ERR_NONE;
+            {
+                hal::CriticalSection lock;
+                err_cmd = error_cmd_;
+                err_code = last_error_;
+                last_error_ = ERR_NONE;
+                error_cmd_ = 0;
+            }
+            buildErrorPacket(err_cmd, static_cast<ProtoErrorCode>(err_code));
             break;
+        }
 
         default:
             setError(cmd, ERR_UNKNOWN_CMD);
