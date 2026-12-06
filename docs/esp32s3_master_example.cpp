@@ -1,20 +1,22 @@
 /**
  * @file esp32s3_master_example.cpp
- * @brief Reference ESP32-S3 (Arduino framework) I2C master sketch demonstrating
- *        automatic discovery and CRC-verified polling of the Nano sensor node.
+ * @brief Reference ESP32-S3 / Arduino I2C master sketch demonstrating R9
+ *        write+STOP -> wait -> read polling and automatic discovery of the
+ *        classic ESP32 sensor node.
  *
- * NOTE: Reference example for eventual ESP32-S3 integration; not compiled as
- * part of the Nano PlatformIO build. Shares include/protocol_defs.h directly.
+ * NOTE: Reference example for bench testing (Task 11); not compiled as part
+ * of the sensor node PlatformIO build. Shares include/protocol_defs.h directly.
  */
 
 #include <Arduino.h>
 #include <Wire.h>
 #include "protocol_defs.h"
 
-constexpr uint8_t kNanoAddr   = 0x20;
-constexpr int     kEspSdaPin  = 8;
-constexpr int     kEspSclPin  = 9;
-constexpr uint8_t kMaxCached  = 8;
+constexpr uint8_t  kNodeAddr    = 0x20;
+constexpr int      kEspSdaPin   = 8;
+constexpr int      kEspSclPin   = 9;
+constexpr uint32_t kReplyWaitMs = 5;  // Initial wait (tune from Task 11 bench measurement)
+constexpr uint8_t  kMaxCached   = 8;
 
 static proto::SensorDescPacket g_descs[kMaxCached]{};
 static uint8_t                 g_sensor_count = 0;
@@ -33,14 +35,18 @@ static uint8_t crc8Smbus(const uint8_t* data, size_t len) {
 
 template <typename PacketT>
 bool i2cQuery(const uint8_t* cmd, size_t cmd_len, PacketT& out_pkt) {
-    Wire.beginTransmission(kNanoAddr);
+    // Requirement R9: write command ending with STOP, wait for slaveWrite(),
+    // then read in a separate transaction (no repeated START).
+    Wire.beginTransmission(kNodeAddr);
     Wire.write(cmd, cmd_len);
     if (Wire.endTransmission(true) != 0) {
         return false;
     }
 
+    delay(kReplyWaitMs);
+
     const size_t rx_expected = sizeof(PacketT);
-    const size_t rx_got = Wire.requestFrom(kNanoAddr, rx_expected);
+    const size_t rx_got = Wire.requestFrom(kNodeAddr, rx_expected);
     if (rx_got != rx_expected) {
         while (Wire.available()) {
             Wire.read();
@@ -67,7 +73,7 @@ bool discoverNode() {
     }
 
     g_sensor_count = (info.sensor_count <= kMaxCached) ? info.sensor_count : kMaxCached;
-    Serial.printf("Discovered Nano node_id=%u proto=%u.%u sensors=%u\n",
+    Serial.printf("Discovered sensor node_id=%u proto=%u.%u sensors=%u\n",
                   info.node_id, info.proto_major, info.proto_minor, g_sensor_count);
 
     for (uint8_t i = 0; i < g_sensor_count; ++i) {
@@ -89,10 +95,10 @@ bool discoverNode() {
 void setup() {
     Serial.begin(115200);
     Wire.begin(kEspSdaPin, kEspSclPin, 100000);
-    delay(200);  // Wait for Nano boot
+    delay(200);  // Wait for ESP32 sensor node boot
 
     while (!discoverNode()) {
-        Serial.println("Waiting for Nano sensor node...");
+        Serial.println("Waiting for ESP32 sensor node...");
         delay(500);
     }
 }
