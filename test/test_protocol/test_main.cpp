@@ -3,6 +3,7 @@
 
 #include "protocol/crc8.h"
 #include "protocol/i2c_protocol.h"
+#include "sensors/debouncer.h"
 #include "sensors/sensor_base.h"
 #include "sensors/sensor_manager.h"
 #include "sensors/ultrasonic_math.h"
@@ -304,6 +305,25 @@ void test_ultrasonic_pulse_to_mm_conversion() {
     TEST_ASSERT_EQUAL_INT32(4287, sensors::pulseUsToMillimeters(node_cfg::kUsEchoTimeoutUs));
 }
 
+void test_debouncer_ignores_glitch_and_accepts_steady_press_release() {
+    sensors::Debouncer db(20UL, false);
+
+    // 1. Short 5 ms glitch must not change stable state.
+    TEST_ASSERT_FALSE(db.update(true, 100UL));
+    TEST_ASSERT_FALSE(db.update(false, 105UL));
+    TEST_ASSERT_FALSE(db.update(false, 130UL));
+
+    // 2. Steady press changes state after 20 ms.
+    TEST_ASSERT_FALSE(db.update(true, 200UL));
+    TEST_ASSERT_FALSE(db.update(true, 219UL));
+    TEST_ASSERT_TRUE(db.update(true, 220UL));
+
+    // 3. Steady release changes state back after 20 ms.
+    TEST_ASSERT_TRUE(db.update(false, 300UL));
+    TEST_ASSERT_TRUE(db.update(false, 319UL));
+    TEST_ASSERT_FALSE(db.update(false, 320UL));
+}
+
 void test_exclusive_slot_round_robin_prevents_crosstalk() {
     class ExclusiveStub : public sensors::ISensor {
     public:
@@ -367,6 +387,7 @@ int main(int, char**) {
     RUN_TEST(test_zero_length_probe_keeps_reply_and_no_error);
     RUN_TEST(test_missing_index_reports_bad_arg_len);
     RUN_TEST(test_ultrasonic_pulse_to_mm_conversion);
+    RUN_TEST(test_debouncer_ignores_glitch_and_accepts_steady_press_release);
     RUN_TEST(test_exclusive_slot_round_robin_prevents_crosstalk);
     return UNITY_END();
 }
