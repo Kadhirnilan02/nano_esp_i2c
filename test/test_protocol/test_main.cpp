@@ -256,6 +256,47 @@ void test_zero_length_probe_keeps_reply_and_no_error() {
     TEST_ASSERT_EQUAL_UINT8_ARRAY(prev_bytes, protocol.responseData(), prev_len);
 }
 
+void test_missing_index_reports_bad_arg_len() {
+    sensors::SensorManager mgr;
+    mgr.initAll();
+    proto::I2cProtocol protocol(mgr);
+
+    // 1. REG_SENSOR_DESC without index byte -> ERR_BAD_ARG_LEN
+    const uint8_t desc_no_idx[1] = {proto::REG_SENSOR_DESC};
+    protocol.handleCommand(desc_no_idx, sizeof(desc_no_idx), 200UL);
+    TEST_ASSERT_EQUAL_UINT8(sizeof(proto::SensorDescPacket), protocol.responseLength());
+    TEST_ASSERT_TRUE(proto::verifyPacketCrc8(protocol.responseData(), protocol.responseLength()));
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_BAD_ARG_LEN, protocol.lastError());
+
+    proto::SensorDescPacket desc_pkt{};
+    memcpy(&desc_pkt, protocol.responseData(), sizeof(desc_pkt));
+    TEST_ASSERT_EQUAL_UINT8(proto::kInvalidIndex, desc_pkt.sensor_index);
+
+    const uint8_t get_err[1] = {proto::REG_ERROR_STATUS};
+    protocol.handleCommand(get_err, sizeof(get_err), 201UL);
+    proto::ErrorPacket err_pkt{};
+    memcpy(&err_pkt, protocol.responseData(), sizeof(err_pkt));
+    TEST_ASSERT_EQUAL_UINT8(proto::REG_SENSOR_DESC, err_pkt.last_cmd);
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_BAD_ARG_LEN, err_pkt.error_code);
+
+    // 2. REG_SENSOR_READING without index byte -> ERR_BAD_ARG_LEN
+    const uint8_t read_no_idx[1] = {proto::REG_SENSOR_READING};
+    protocol.handleCommand(read_no_idx, sizeof(read_no_idx), 210UL);
+    TEST_ASSERT_EQUAL_UINT8(sizeof(proto::SensorReadingPacket), protocol.responseLength());
+    TEST_ASSERT_TRUE(proto::verifyPacketCrc8(protocol.responseData(), protocol.responseLength()));
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_BAD_ARG_LEN, protocol.lastError());
+
+    proto::SensorReadingPacket read_pkt{};
+    memcpy(&read_pkt, protocol.responseData(), sizeof(read_pkt));
+    TEST_ASSERT_EQUAL_UINT8(proto::kInvalidIndex, read_pkt.sensor_index);
+    TEST_ASSERT_EQUAL_UINT8(proto::STATUS_INVALID_INDEX, read_pkt.status);
+
+    protocol.handleCommand(get_err, sizeof(get_err), 211UL);
+    memcpy(&err_pkt, protocol.responseData(), sizeof(err_pkt));
+    TEST_ASSERT_EQUAL_UINT8(proto::REG_SENSOR_READING, err_pkt.last_cmd);
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_BAD_ARG_LEN, err_pkt.error_code);
+}
+
 void test_exclusive_slot_round_robin_prevents_crosstalk() {
     class ExclusiveStub : public sensors::ISensor {
     public:
@@ -317,6 +358,7 @@ int main(int, char**) {
     RUN_TEST(test_sensor_reading_and_bulk);
     RUN_TEST(test_invalid_index_and_unknown_cmd);
     RUN_TEST(test_zero_length_probe_keeps_reply_and_no_error);
+    RUN_TEST(test_missing_index_reports_bad_arg_len);
     RUN_TEST(test_exclusive_slot_round_robin_prevents_crosstalk);
     return UNITY_END();
 }

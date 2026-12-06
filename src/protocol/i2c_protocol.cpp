@@ -38,19 +38,28 @@ void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t 
         case REG_SENSOR_DESC:
             if (rx_len < 2) {
                 setError(cmd, ERR_BAD_ARG_LEN);
-                buildSensorDesc(kInvalidIndex);
-            } else {
-                buildSensorDesc(rx_buf[1]);
+                SensorDescPacket pkt{};
+                pkt.sensor_index = kInvalidIndex;
+                pkt.crc8 = computeCrc8(reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt) - 1U);
+                memcpy(tx_buf_, &pkt, sizeof(pkt));
+                tx_len_ = sizeof(pkt);
+                return;
             }
+            buildSensorDesc(rx_buf[1]);
             break;
 
         case REG_SENSOR_READING:
             if (rx_len < 2) {
                 setError(cmd, ERR_BAD_ARG_LEN);
-                buildSensorReading(kInvalidIndex, now_ms);
-            } else {
-                buildSensorReading(rx_buf[1], now_ms);
+                SensorReadingPacket pkt{};
+                pkt.sensor_index = kInvalidIndex;
+                pkt.status = STATUS_INVALID_INDEX;
+                pkt.crc8 = computeCrc8(reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt) - 1U);
+                memcpy(tx_buf_, &pkt, sizeof(pkt));
+                tx_len_ = sizeof(pkt);
+                return;
             }
+            buildSensorReading(rx_buf[1], now_ms);
             break;
 
         case REG_BULK_READINGS: {
