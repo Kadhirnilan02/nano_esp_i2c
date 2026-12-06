@@ -8,17 +8,21 @@ namespace proto {
 /**
  * @brief Thin Arduino Wire I2C slave transport binding for I2cProtocol.
  *
- * Wire.onReceive and Wire.onRequest execute inside the TWI interrupt (ISR).
- * This class keeps ISR execution strictly bounded to reading command bytes
- * and writing the pre-built response buffer.
+ * On the classic ESP32, Wire.onReceive and Wire.onRequest execute in a
+ * FreeRTOS task and the hardware slave cannot clock-stretch on reads, so every
+ * reply is preloaded into the TX buffer via Wire.slaveWrite() inside
+ * onReceive() (and at startup in begin()).
  */
 class I2cSlave {
 public:
-    static void begin(uint8_t slave_address, I2cProtocol* protocol);
+    static void begin(uint8_t slave_address,
+                      int sda_pin,
+                      int scl_pin,
+                      I2cProtocol* protocol);
 
 private:
-    static void onReceiveIsr(int num_bytes);
-    static void onRequestIsr();
+    static void onReceive(int num_bytes);
+    static void onRequest();
 
     static I2cProtocol* instance_;
 };

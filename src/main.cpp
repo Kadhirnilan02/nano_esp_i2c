@@ -73,7 +73,7 @@ void setup() {
 
 #if defined(ENABLE_SERIAL_DIAG) && (ENABLE_SERIAL_DIAG == 1)
     Serial.begin(115200);
-    Serial.print(F("Nano Sensor Node booting (I2C=0x"));
+    Serial.print(F("ESP32 Sensor Node booting (I2C=0x"));
     Serial.print(node_cfg::kI2cAddress, HEX);
     Serial.println(F(")..."));
 #endif
@@ -83,7 +83,10 @@ void setup() {
     g_sensor_manager.registerSensor(&g_us_front);
     g_sensor_manager.initAll();
 
-    proto::I2cSlave::begin(node_cfg::kI2cAddress, &g_protocol);
+    proto::I2cSlave::begin(node_cfg::kI2cAddress,
+                           node_cfg::kI2cSdaPin,
+                           node_cfg::kI2cSclPin,
+                           &g_protocol);
 }
 
 void loop() {
