@@ -97,9 +97,10 @@ Follow these steps **in order**. Do not skip the voltage check before connecting
 
 ## Step 7 — Wiring Sensor Data Into Robot Motion Logic
 
-In your ESP32-S3 robot control loop:
-* Treat `status == 0` (`STATUS_OK`) + valid `CRC-8` + `age_ms < 250` as valid obstacle data.
-* Example safety rule:
+The sensor node (and DriveLink) only report measurements and honest status codes — the robot's control software decides when to slow down or stop.
+
+In your robot control loop, follow this rule strictly:
+* **Only `status == 0` (`STATUS_OK`)** combined with a valid `CRC-8` and fresh `age_ms < 250` counts as a valid distance measurement:
   * `val_mm < 250` → stop forward motion / turn away.
-  * `status == STATUS_TIMEOUT` (open space > 4 m) → treat as "clear ahead", **do not** treat `val = 0` as 0 mm!
-  * `3+` consecutive I2C/CRC errors or `status == STATUS_FAULT` → enter safe stop and log a sensor-node fault.
+* **Every other status (`STATUS_TIMEOUT`, `STATUS_NOT_READY`, `STATUS_OUT_OF_RANGE`, `STATUS_FAULT`, etc.) means "unknown"** — **never** treat `STATUS_TIMEOUT` as "path is clear", because a loose `ECHO` wire, unpowered sensor, or soft/angled obstacle also produces `STATUS_TIMEOUT`.
+* When status is anything other than `STATUS_OK`, `age_ms >= 250`, or `3+` consecutive I2C/CRC errors occur → slow down or enter a safe stop and log a sensor-node fault.
