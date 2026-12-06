@@ -12,22 +12,22 @@ enum EchoCaptureState : uint8_t {
 };
 
 struct EchoCaptureSlot {
+    uint8_t           pin     = 0;
     volatile uint32_t rise_us = 0;
     volatile uint32_t fall_us = 0;
     volatile uint8_t  state   = ECHO_IDLE;
 };
 
 /**
- * @brief Non-blocking Pin Change Interrupt (PCINT) echo pulse timer for ATmega328P.
+ * @brief Non-blocking GPIO interrupt echo pulse timer for ESP32.
  *
- * Unlike attachInterrupt() (limited to D2/D3 on Nano), PCINT supports any
- * digital pin (D0-D13, A0-A3), allowing multiple ultrasonic sensors to be
- * added without running out of hardware external-interrupt pins.
+ * Each ultrasonic sensor owns an EchoCaptureSlot passed directly to its
+ * pin's attachInterruptArg ISR callback.
  */
-class PcintEcho {
+class EchoCapture {
 public:
     /** Attach an echo pin to a caller-owned EchoCaptureSlot. */
-    static bool attachPin(uint8_t arduino_pin, EchoCaptureSlot* slot);
+    static bool attachPin(uint8_t gpio_pin, EchoCaptureSlot* slot);
 
     /** Arm the slot to capture the next rising -> falling echo pulse. */
     static void arm(EchoCaptureSlot* slot);

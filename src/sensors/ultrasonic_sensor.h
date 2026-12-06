@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include "hal/pcint_echo.h"
+#include "hal/echo_capture.h"
 #include "sensors/sensor_base.h"
 
 namespace sensors {
@@ -9,8 +9,8 @@ namespace sensors {
 /**
  * @brief Non-blocking 4-pin HC-SR04 ultrasonic distance driver.
  *
- * Uses a 10 us trigger pulse in loop() and Pin Change Interrupt (PCINT)
- * timestamps to measure the echo pulse without blocking the CPU.
+ * Uses a 10 us trigger pulse in loop() and GPIO interrupt timestamps
+ * to measure the echo pulse without blocking the CPU.
  * Distance is reported in integer millimeters (UNIT_MM, scale_exp = 0).
  */
 class UltrasonicSensor : public ISensor {

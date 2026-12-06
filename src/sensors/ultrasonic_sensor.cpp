@@ -34,7 +34,7 @@ void UltrasonicSensor::init() {
 #if defined(ARDUINO)
     pinMode(trig_pin_, OUTPUT);
     digitalWrite(trig_pin_, LOW);
-    echo_attached_ = hal::PcintEcho::attachPin(echo_pin_, &echo_slot_);
+    echo_attached_ = hal::EchoCapture::attachPin(echo_pin_, &echo_slot_);
 #else
     echo_attached_ = false;
 #endif
@@ -51,10 +51,10 @@ bool UltrasonicSensor::tick(uint32_t now_ms, bool allow_trigger) {
 
     if (state_ == STATE_WAITING_ECHO) {
         uint32_t pulse_us = 0;
-        const hal::EchoCaptureState echo_st = hal::PcintEcho::readResult(&echo_slot_, pulse_us);
+        const hal::EchoCaptureState echo_st = hal::EchoCapture::readResult(&echo_slot_, pulse_us);
 
         if (echo_st == hal::ECHO_DONE) {
-            hal::PcintEcho::disarm(&echo_slot_);
+            hal::EchoCapture::disarm(&echo_slot_);
             state_ = STATE_IDLE;
 
             const int32_t mm = pulseUsToMillimeters(pulse_us);
@@ -67,7 +67,7 @@ bool UltrasonicSensor::tick(uint32_t now_ms, bool allow_trigger) {
 
 #if defined(ARDUINO)
         if ((micros() - trigger_us_) >= node_cfg::kUsEchoTimeoutUs) {
-            hal::PcintEcho::disarm(&echo_slot_);
+            hal::EchoCapture::disarm(&echo_slot_);
             state_ = STATE_IDLE;
             publishResult(0, proto::STATUS_TIMEOUT, now_ms);
             return true;
@@ -103,7 +103,7 @@ bool UltrasonicSensor::startTrigger(uint32_t now_ms) {
         return true;
     }
 
-    hal::PcintEcho::arm(&echo_slot_);
+    hal::EchoCapture::arm(&echo_slot_);
 
     digitalWrite(trig_pin_, LOW);
     delayMicroseconds(2);
