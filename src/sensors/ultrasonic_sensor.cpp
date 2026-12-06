@@ -1,21 +1,12 @@
 #include "sensors/ultrasonic_sensor.h"
 #include "node_config.h"
+#include "sensors/ultrasonic_math.h"
 
 #if defined(__AVR__)
 #include <Arduino.h>
 #endif
 
 namespace sensors {
-
-namespace {
-
-int32_t pulseUsToMillimeters(uint32_t pulse_us) {
-    // Speed of sound at ~20 C: 343 m/s -> round-trip 0.1715 mm/us.
-    // Max expected pulse_us <= 25000, so (pulse_us * 1715UL) <= 42,875,000 (no uint32 overflow).
-    return static_cast<int32_t>((pulse_us * 1715UL) / 10000UL);
-}
-
-}  // namespace
 
 UltrasonicSensor::UltrasonicSensor(uint8_t sensor_id,
                                    const char* progmem_name,
