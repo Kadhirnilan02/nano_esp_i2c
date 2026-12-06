@@ -3,7 +3,7 @@
 * **Slave Address:** `0x20` (7-bit, configurable via `-DI2C_NODE_ADDR=...`)
 * **Bus Speed:** 100 kHz Standard Mode (recommended initial bring-up)
 * **Endianness:** Little-endian for all multi-byte integers
-* **Maximum Frame Size:** 32 bytes (ATmega328P `Wire` `BUFFER_LENGTH` limit)
+* **Maximum Frame Size:** 32 bytes (fits inside hardware I2C TX/RX FIFO / Wire buffer)
 * **Integrity Check:** Final byte of every response packet is `CRC-8/SMBUS` (polynomial `0x07`, init `0x00`, no reflection, no final XOR) computed over all preceding bytes in that packet.
 
 ---
@@ -30,7 +30,7 @@ Every read follows a two-step I2C register transaction:
 | `6` | `uint8_t` | `fw_minor` | Firmware minor version |
 | `7` | `uint8_t` | `sensor_count` | Number of registered sensors (`0..8`) |
 | `8` | `uint16_t` | `capabilities` | Bitmask: bit0 SelfDesc, bit1 CRC8, bit2 Bulk, bit3 Age |
-| `10` | `uint32_t` | `uptime_ms` | Nano monotonic `millis()` |
+| `10` | `uint32_t` | `uptime_ms` | Sensor node monotonic `millis()` |
 | `14` | `uint8_t` | `last_proto_err` | Last protocol error (`0=ERR_NONE`) |
 | `15` | `uint8_t` | `crc8` | CRC-8 over bytes `0..14` |
 

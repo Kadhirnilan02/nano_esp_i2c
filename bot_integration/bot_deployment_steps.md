@@ -1,97 +1,95 @@
 # Step-by-Step Guide: Installing & Testing on the Robot
 
-Follow these steps **in order**. Do not skip the voltage check before connecting the ESP32-S3.
+Follow these steps **in order**. Do not skip the `ECHO` voltage-divider check before powering the ESP32 sensor node.
 
 ---
 
 ## Step 1 — Gather Hardware
 
-* 1× Arduino Nano V3.0 (ATmega328P, 5V)
-* 1× ESP32-S3 dev board (3.3V logic)
-* 1× HC-SR04 4-pin ultrasonic sensor (5V)
-* 1× 4-channel bidirectional I2C logic level shifter (BSS138, labeled `HV`/`LV`)
+* 1× Classic ESP32 DevKit (`esp32dev`, 3.3V logic) — sensor node
+* 1× ESP32-S3 board (3.3V logic) — master / DriveLink controller
+* 1–2× HC-SR04 4-pin ultrasonic sensors (5V)
+* Bumper / limit switches (normally open, wired to `GND`)
+* Resistors per HC-SR04 `ECHO` line: `1 kΩ` + `2 kΩ` (for the `5V → 3.3V` voltage divider)
+* I2C bus pull-ups: 2× `4.7 kΩ` resistors (`SDA` to `3.3V`, `SCL` to `3.3V`)
 * Breadboard + jumper wires (keep `SDA`/`SCL` wires under 25 cm)
-* Common `5V` power / USB power during bench test
 
 ---
 
-## Step 2 — Flash & Verify the Arduino Nano Alone
+## Step 2 — Flash & Verify the ESP32 Sensor Node Alone
 
-1. Wire **only** the HC-SR04 to the Nano:
-   | HC-SR04 Pin | Arduino Nano Pin |
+1. Wire **only** the HC-SR04 to the classic ESP32 DevKit using the `1 kΩ / 2 kΩ` voltage divider on `ECHO`:
+   | HC-SR04 Pin | Connection to ESP32 DevKit (`esp32dev`) |
    | :--- | :--- |
-   | `VCC` | `5V` |
+   | `VCC` | `5V` / `VIN` pin |
    | `GND` | `GND` |
-   | `TRIG` | `D4` |
-   | `ECHO` | `D2` |
-2. Plug the Nano into your PC via USB and upload:
+   | `TRIG` | `GPIO 25` |
+   | `ECHO` | `1 kΩ` series → `GPIO 34` with `2 kΩ` from `GPIO 34` to `GND` (`5V × 2k / (1k + 2k) ≈ 3.3V`) |
+
+   **Multimeter safety check:** Before connecting `GPIO 34` (or right at power-on), verify `ECHO` never exceeds `3.3V` at the ESP32 pin.
+2. Go to the project root folder, plug the ESP32 DevKit into your PC via USB, and upload:
    ```powershell
-   cd C:\Users\tkadh\Downloads\RIG\nano_i2c_sensor_node
-   & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e nanoatmega328new -t upload
+   pio run -e esp32dev -t upload
    ```
-   *(If you get `stk500_getsync()`, your Nano uses the old bootloader—run `-e nanoatmega328` instead.)*
 3. Open the Serial Monitor (`115200` baud):
    ```powershell
-   & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" device monitor -b 115200
+   pio device monitor -b 115200
    ```
 4. **Pass criteria:**
-   * Nano `D13` LED blinks steadily (`0.5 s` on / `0.5 s` off).
+   * ESP32 onboard LED (`GPIO 2`) blinks steadily (`0.5 s` on / `0.5 s` off).
    * Serial prints `[us_front] status=OK val_mm=... seq=... proto_err=0`.
    * `seq` keeps incrementing every cycle and `val_mm` tracks hand distance accurately (`20`–`4000` mm).
 
 ---
 
-## Step 3 — Wire the Level Shifter & Power Rails (Safety Check)
+## Step 3 — Wire 3.3V I2C Between ESP32 Node and ESP32-S3 Master
 
 1. Unplug USB from both boards before wiring.
-2. Wire the **BSS138 Level Shifter**:
-   | Nano (5V Side) | Level Shifter | ESP32-S3 (3.3V Side) |
+2. Connect the two 3.3V boards directly (no level shifter needed):
+   | ESP32-S3 Master (3.3V) | Classic ESP32 Sensor Node (3.3V) | Notes |
    | :--- | :--- | :--- |
-   | `5V` | `HV` / `LV` | `3V3` |
-   | `GND` | `GND` ↔ `GND` | `GND` |
-   | `A4 (SDA)` | `HV1` ↔ `LV1` | `GPIO 8` (or your chosen SDA pin) |
-   | `A5 (SCL)` | `HV2` ↔ `LV2` | `GPIO 9` (or your chosen SCL pin) |
-3. **Multimeter sanity check (recommended):** Power both boards, verify `HV`–`GND` ≈ `5.0V` and `LV`–`GND` ≈ `3.3V`, and verify neither `LV1` nor `LV2` exceeds `3.3V`.
+   | `GPIO_SDA` (e.g. `GPIO 8`) | `GPIO 21` (`SDA`) | `4.7 kΩ` pull-up to `3.3V` |
+   | `GPIO_SCL` (e.g. `GPIO 9`) | `GPIO 22` (`SCL`) | `4.7 kΩ` pull-up to `3.3V` |
+   | `GND` | `GND` | Common ground required |
+3. **Do not connect `3V3` of one board to `3V3` of the other.** Each board powers itself; only `GND` is shared.
 
 ---
 
 ## Step 4 — Verify I2C Address `0x20` from ESP32-S3
 
-1. Upload a simple I2C scanner (or jump directly to Step 5) on the ESP32-S3 with `Wire.begin(8, 9, 100000);`.
-2. **Pass criteria:** Scanner detects a device at **`0x20`**.
+1. Upload a simple I2C scanner on the ESP32-S3 with `Wire.begin(8, 9, 100000);`.
+2. **Pass criteria:** Scanner detects a device at **`0x20`**, and the sensor node's `proto_err` remains `0`.
    * *If not detected:*
-     * Swap/verify `SDA` (`A4`) vs `SCL` (`A5`) — they must not be crossed.
-     * Confirm `GND` is shared across Nano, level shifter, and ESP32-S3.
-     * Confirm `HV` has `5V` and `LV` has `3.3V` (BSS138 shifters will not pass signals if `LV` or `HV` is unpowered).
+     * Verify `SDA` (`GPIO 21`) and `SCL` (`GPIO 22`) are not swapped.
+     * Confirm `GND` is shared between both ESP32 boards.
+     * Confirm both `SDA` and `SCL` have `4.7 kΩ` pull-ups to `3.3V`.
 
 ---
 
-## Step 5 — Run Self-Discovery & Live Polling on ESP32-S3
+## Step 5 — Run Self-Discovery & Live Polling on ESP32-S3 (R9)
 
 1. Copy `include/protocol_defs.h` into your ESP32-S3 project's `include/` folder.
-2. Use `docs/esp32s3_master_example.cpp` as your starting `main.cpp` on the ESP32-S3 (update `kEspSdaPin` and `kEspSclPin` if your robot uses different GPIOs).
+2. Use `docs/esp32s3_master_example.cpp` (which uses separate `endTransmission(true)` → `delay(kReplyWaitMs)` → `requestFrom` transactions per R9) as your test sketch on the ESP32-S3.
 3. Flash the ESP32-S3 and open its Serial Monitor (`115200`).
 4. **Pass criteria:**
    * Boot output prints:
      ```text
-     Discovered Nano node_id=1 proto=1.0 sensors=1
+     Discovered ESP32 node_id=1 proto=1.0 sensors=3
        [0] id=0 name=us_front type=1 unit=1 range=[20..4000]
+       [1] id=1 name=bump_left type=2 unit=3 range=[0..1]
+       [2] id=2 name=bump_right type=2 unit=3 range=[0..1]
      ```
-   * Continuous loop prints:
-     ```text
-     [us_front] status=0 val=315 seq=42 age=18ms
-     ```
-   * Zero `I2C/CRC error` messages during normal operation.
+   * Continuous loop prints changing `us_front` distances and `0/1` bumper states with zero `I2C/CRC error` messages.
 
 ---
 
 ## Step 6 — Mount on the Robot & Run Motor-Noise Stress Test
 
-1. Mount the HC-SR04 firmly with vibration-damping standoffs (hot glue / silicone pads) facing forward, clear of wheel/chassis edges that cause false close echoes.
-2. Secure all jumper wires (use Dupont lock headers, JST-XH, or soldered perfboard—loose breadboard wires vibrate loose on a moving robot!).
-3. Power the robot motors at 25%, 50%, and 100% throttle while watching the ESP32-S3 log for 60 seconds:
-   * **Pass criteria:** `< 1%` CRC retries, `age_ms` stays under `150 ms`, and no I2C bus lockups.
-   * *If CRC errors spike when motors spin:* shorten `SDA/SCL`, route them away from motor power wires, add `4.7 kΩ` pull-ups on both `3.3V` and `5V` sides, and add `100 nF` decoupling capacitors near the HC-SR04 `VCC`/`GND`.
+1. Mount the HC-SR04 and bumper switches firmly, keeping `SDA`/`SCL` short (`< 25 cm`) and routed away from DC motor wires and motor drivers.
+2. Secure all connectors (JST / Dupont locks / soldered perfboard).
+3. Power the robot motors at 25%, 50%, and 100% throttle while logging ESP32-S3 polling:
+   * **Pass criteria:** `< 1%` CRC retries, `age_ms` stays low, unplugging `ECHO` gives `STATUS_TIMEOUT` (never `STATUS_OK`), and there are no I2C bus lockups.
+   * Record measured numbers in `docs/bench-results.md`.
 
 ---
 
