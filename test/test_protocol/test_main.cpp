@@ -223,6 +223,37 @@ void test_invalid_index_and_unknown_cmd() {
     TEST_ASSERT_EQUAL_UINT8(0xEE, status_err.marker);
     TEST_ASSERT_EQUAL_UINT8(0x99, status_err.last_cmd);
     TEST_ASSERT_EQUAL_UINT8(proto::ERR_UNKNOWN_CMD, status_err.error_code);
+
+    // Task 03 (#4): Reading REG_ERROR_STATUS clears the error on subsequent reads.
+    protocol.handleCommand(get_err, sizeof(get_err), 116UL);
+    TEST_ASSERT_TRUE(proto::verifyPacketCrc8(protocol.responseData(), protocol.responseLength()));
+    memcpy(&status_err, protocol.responseData(), sizeof(status_err));
+    TEST_ASSERT_EQUAL_UINT8(0, status_err.last_cmd);
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_NONE, status_err.error_code);
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_NONE, protocol.lastError());
+}
+
+void test_zero_length_probe_keeps_reply_and_no_error() {
+    sensors::SensorManager mgr;
+    mgr.initAll();
+    proto::I2cProtocol protocol(mgr);
+
+    const uint8_t cmd_info[1] = {proto::REG_DEVICE_INFO};
+    protocol.handleCommand(cmd_info, sizeof(cmd_info), 500UL);
+    const uint8_t prev_len = protocol.responseLength();
+    uint8_t prev_bytes[proto::kMaxWirePacket]{};
+    memcpy(prev_bytes, protocol.responseData(), prev_len);
+
+    const uint8_t dummy = 0;
+    protocol.handleCommand(&dummy, 0, 510UL);
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_NONE, protocol.lastError());
+    TEST_ASSERT_EQUAL_UINT8(prev_len, protocol.responseLength());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(prev_bytes, protocol.responseData(), prev_len);
+
+    protocol.handleCommand(nullptr, 0, 515UL);
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_NONE, protocol.lastError());
+    TEST_ASSERT_EQUAL_UINT8(prev_len, protocol.responseLength());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(prev_bytes, protocol.responseData(), prev_len);
 }
 
 void test_exclusive_slot_round_robin_prevents_crosstalk() {
@@ -285,6 +316,7 @@ int main(int, char**) {
     RUN_TEST(test_device_info_and_discovery);
     RUN_TEST(test_sensor_reading_and_bulk);
     RUN_TEST(test_invalid_index_and_unknown_cmd);
+    RUN_TEST(test_zero_length_probe_keeps_reply_and_no_error);
     RUN_TEST(test_exclusive_slot_round_robin_prevents_crosstalk);
     return UNITY_END();
 }

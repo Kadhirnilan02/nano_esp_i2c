@@ -77,6 +77,8 @@ Reads up to `4` sensors starting at `start_index` in one transaction:
 
 ### `0x04` — `REG_ERROR_STATUS` (Write `[0x04]`, Read **4 bytes**)
 
+Reading `REG_ERROR_STATUS` returns the most recent protocol error and clears the stored error state (`last_proto_err` / `error_cmd` reset to `ERR_NONE` / `0`). Zero-length I2C probes/scans do not trigger an error and leave the previous reply unchanged.
+
 | Offset | Size | Field | Description |
 | :--- | :--- | :--- | :--- |
 | `0` | `uint8_t` | `marker` | `0xEE` |

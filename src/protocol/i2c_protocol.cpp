@@ -24,9 +24,7 @@ void I2cProtocol::setError(uint8_t cmd, ProtoErrorCode err) {
 
 void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t now_ms) {
     if (rx_buf == nullptr || rx_len == 0) {
-        setError(0xFF, ERR_BAD_ARG_LEN);
-        buildErrorPacket(0xFF, ERR_BAD_ARG_LEN);
-        return;
+        return;  // I2C probe or scan: not an error, keep previous reply unchanged.
     }
 
     const uint8_t cmd = rx_buf[0];
@@ -63,6 +61,8 @@ void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t 
 
         case REG_ERROR_STATUS:
             buildErrorPacket(error_cmd_, static_cast<ProtoErrorCode>(last_error_));
+            last_error_ = ERR_NONE;
+            error_cmd_ = 0;
             break;
 
         default:
