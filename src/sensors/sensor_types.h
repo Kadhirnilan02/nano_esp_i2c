@@ -5,21 +5,10 @@
 #include "node_config.h"
 #include "protocol_defs.h"
 
-#if defined(__AVR__)
-#include <avr/pgmspace.h>
-#else
-#ifndef PROGMEM
-#define PROGMEM
-#endif
-#endif
-
 namespace sensors {
 
 /**
  * @brief Static metadata describing a sensor's identity and measurement format.
- *
- * On AVR, `progmem_name` points to a string stored in Flash (PROGMEM) so
- * human-readable sensor names do not consume scarce 2 KB SRAM.
  */
 struct SensorDescriptor {
     uint8_t           sensor_id;
@@ -31,11 +20,11 @@ struct SensorDescriptor {
     uint16_t          sample_period_ms;
     int32_t           min_value;
     int32_t           max_value;
-    const char*       progmem_name;
+    const char*       name;
 };
 
 /**
- * @brief Latest reading snapshot published by a sensor for ISR-safe I2C reads.
+ * @brief Latest reading snapshot published by a sensor for thread/ISR-safe I2C reads.
  */
 struct SensorSnapshot {
     int32_t  value        = 0;
@@ -45,25 +34,20 @@ struct SensorSnapshot {
 };
 
 /**
- * @brief Copy a PROGMEM (on AVR) or regular ASCII sensor name into a fixed
- *        zero-padded destination buffer.
+ * @brief Copy a C-string sensor name into a fixed zero-padded destination buffer.
  */
-inline void copySensorName(const char* progmem_name, char* dst, size_t dst_len) {
+inline void copySensorName(const char* name, char* dst, size_t dst_len) {
     if (dst == nullptr || dst_len == 0) {
         return;
     }
     for (size_t i = 0; i < dst_len; ++i) {
         dst[i] = '\0';
     }
-    if (progmem_name == nullptr) {
+    if (name == nullptr) {
         return;
     }
     for (size_t i = 0; i < dst_len - 1; ++i) {
-#if defined(__AVR__)
-        const char ch = static_cast<char>(pgm_read_byte(progmem_name + i));
-#else
-        const char ch = progmem_name[i];
-#endif
+        const char ch = name[i];
         if (ch == '\0') {
             break;
         }

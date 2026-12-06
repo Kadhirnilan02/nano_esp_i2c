@@ -16,7 +16,7 @@ namespace sensors {
 class UltrasonicSensor : public ISensor {
 public:
     UltrasonicSensor(uint8_t sensor_id,
-                     const char* progmem_name,
+                     const char* name,
                      uint8_t trig_pin,
                      uint8_t echo_pin,
                      uint16_t sample_period_ms = static_cast<uint16_t>(node_cfg::kUsPingPeriodMs),

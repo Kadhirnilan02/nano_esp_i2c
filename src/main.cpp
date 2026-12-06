@@ -7,8 +7,7 @@
 
 namespace {
 
-// PROGMEM sensor names keep RAM consumption minimal on ATmega328P.
-const char kUsFrontName[] PROGMEM = "us_front";
+const char kUsFrontName[] = "us_front";
 
 sensors::UltrasonicSensor g_us_front(
     0,

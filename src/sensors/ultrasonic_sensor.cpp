@@ -2,14 +2,14 @@
 #include "node_config.h"
 #include "sensors/ultrasonic_math.h"
 
-#if defined(__AVR__)
+#if defined(ARDUINO)
 #include <Arduino.h>
 #endif
 
 namespace sensors {
 
 UltrasonicSensor::UltrasonicSensor(uint8_t sensor_id,
-                                   const char* progmem_name,
+                                   const char* name,
                                    uint8_t trig_pin,
                                    uint8_t echo_pin,
                                    uint16_t sample_period_ms,
@@ -27,11 +27,11 @@ UltrasonicSensor::UltrasonicSensor(uint8_t sensor_id,
           sample_period_ms,
           min_mm,
           max_mm,
-          progmem_name,
+          name,
       } {}
 
 void UltrasonicSensor::init() {
-#if defined(__AVR__)
+#if defined(ARDUINO)
     pinMode(trig_pin_, OUTPUT);
     digitalWrite(trig_pin_, LOW);
     echo_attached_ = hal::PcintEcho::attachPin(echo_pin_, &echo_slot_);
@@ -65,7 +65,7 @@ bool UltrasonicSensor::tick(uint32_t now_ms, bool allow_trigger) {
             return true;
         }
 
-#if defined(__AVR__)
+#if defined(ARDUINO)
         if ((micros() - trigger_us_) >= node_cfg::kUsEchoTimeoutUs) {
             hal::PcintEcho::disarm(&echo_slot_);
             state_ = STATE_IDLE;
@@ -94,7 +94,7 @@ void UltrasonicSensor::readLatest(SensorSnapshot& out) const {
 }
 
 bool UltrasonicSensor::startTrigger(uint32_t now_ms) {
-#if defined(__AVR__)
+#if defined(ARDUINO)
     // Guard against a disconnected or still-ringing ECHO line held HIGH.
     if (digitalRead(echo_pin_) == HIGH) {
         last_trigger_ms_ = now_ms;

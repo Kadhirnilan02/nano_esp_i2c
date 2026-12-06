@@ -118,7 +118,7 @@ void I2cProtocol::buildSensorDesc(uint8_t sensor_index) {
         pkt.sample_period_ms = desc.sample_period_ms;
         pkt.min_value = desc.min_value;
         pkt.max_value = desc.max_value;
-        sensors::copySensorName(desc.progmem_name, pkt.name, sizeof(pkt.name));
+        sensors::copySensorName(desc.name, pkt.name, sizeof(pkt.name));
     }
 
     pkt.crc8 = computeCrc8(reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt) - 1U);
