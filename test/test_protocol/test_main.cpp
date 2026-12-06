@@ -212,6 +212,17 @@ void test_invalid_index_and_unknown_cmd() {
     memcpy(&err, protocol.responseData(), sizeof(err));
     TEST_ASSERT_EQUAL_UINT8(0xEE, err.marker);
     TEST_ASSERT_EQUAL_UINT8(proto::ERR_UNKNOWN_CMD, err.error_code);
+
+    // Task 02 (#3): REG_ERROR_STATUS must report the command that failed (0x99), not 0x04.
+    const uint8_t get_err[1] = {proto::REG_ERROR_STATUS};
+    protocol.handleCommand(get_err, sizeof(get_err), 115UL);
+    TEST_ASSERT_TRUE(proto::verifyPacketCrc8(protocol.responseData(), protocol.responseLength()));
+
+    proto::ErrorPacket status_err{};
+    memcpy(&status_err, protocol.responseData(), sizeof(status_err));
+    TEST_ASSERT_EQUAL_UINT8(0xEE, status_err.marker);
+    TEST_ASSERT_EQUAL_UINT8(0x99, status_err.last_cmd);
+    TEST_ASSERT_EQUAL_UINT8(proto::ERR_UNKNOWN_CMD, status_err.error_code);
 }
 
 void test_exclusive_slot_round_robin_prevents_crosstalk() {

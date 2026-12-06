@@ -38,12 +38,14 @@ private:
     void buildSensorReading(uint8_t sensor_index, uint32_t now_ms);
     void buildBulkReadings(uint8_t start_index);
     void buildErrorPacket(uint8_t cmd, ProtoErrorCode err);
+    void setError(uint8_t cmd, ProtoErrorCode err);
 
     const sensors::SensorManager& manager_;
     uint8_t tx_buf_[kMaxWirePacket]{};
     uint8_t tx_len_     = 0;
     uint8_t last_cmd_   = REG_DEVICE_INFO;
     uint8_t last_error_ = ERR_NONE;
+    uint8_t error_cmd_  = 0;
 };
 
 }  // namespace proto

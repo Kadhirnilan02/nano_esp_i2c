@@ -13,12 +13,18 @@ I2cProtocol::I2cProtocol(const sensors::SensorManager& manager)
 void I2cProtocol::reset(uint32_t now_ms) {
     last_cmd_ = REG_DEVICE_INFO;
     last_error_ = ERR_NONE;
+    error_cmd_ = 0;
     buildDeviceInfo(now_ms);
+}
+
+void I2cProtocol::setError(uint8_t cmd, ProtoErrorCode err) {
+    last_error_ = err;
+    error_cmd_ = cmd;
 }
 
 void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t now_ms) {
     if (rx_buf == nullptr || rx_len == 0) {
-        last_error_ = ERR_BAD_ARG_LEN;
+        setError(0xFF, ERR_BAD_ARG_LEN);
         buildErrorPacket(0xFF, ERR_BAD_ARG_LEN);
         return;
     }
@@ -33,7 +39,7 @@ void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t 
 
         case REG_SENSOR_DESC:
             if (rx_len < 2) {
-                last_error_ = ERR_BAD_ARG_LEN;
+                setError(cmd, ERR_BAD_ARG_LEN);
                 buildSensorDesc(kInvalidIndex);
             } else {
                 buildSensorDesc(rx_buf[1]);
@@ -42,7 +48,7 @@ void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t 
 
         case REG_SENSOR_READING:
             if (rx_len < 2) {
-                last_error_ = ERR_BAD_ARG_LEN;
+                setError(cmd, ERR_BAD_ARG_LEN);
                 buildSensorReading(kInvalidIndex, now_ms);
             } else {
                 buildSensorReading(rx_buf[1], now_ms);
@@ -56,11 +62,11 @@ void I2cProtocol::handleCommand(const uint8_t* rx_buf, uint8_t rx_len, uint32_t 
         }
 
         case REG_ERROR_STATUS:
-            buildErrorPacket(last_cmd_, static_cast<ProtoErrorCode>(last_error_));
+            buildErrorPacket(error_cmd_, static_cast<ProtoErrorCode>(last_error_));
             break;
 
         default:
-            last_error_ = ERR_UNKNOWN_CMD;
+            setError(cmd, ERR_UNKNOWN_CMD);
             buildErrorPacket(cmd, ERR_UNKNOWN_CMD);
             break;
     }
@@ -90,7 +96,7 @@ void I2cProtocol::buildSensorDesc(uint8_t sensor_index) {
     sensors::SensorDescriptor desc{};
 
     if (!manager_.getDescriptor(sensor_index, desc)) {
-        last_error_ = ERR_BAD_SENSOR_IDX;
+        setError(REG_SENSOR_DESC, ERR_BAD_SENSOR_IDX);
         pkt.sensor_index = kInvalidIndex;
     } else {
         pkt.sensor_index = sensor_index;
@@ -118,7 +124,7 @@ void I2cProtocol::buildSensorReading(uint8_t sensor_index, uint32_t now_ms) {
 
     if (!manager_.getDescriptor(sensor_index, desc) ||
         !manager_.getSnapshot(sensor_index, snap)) {
-        last_error_ = ERR_BAD_SENSOR_IDX;
+        setError(REG_SENSOR_READING, ERR_BAD_SENSOR_IDX);
         pkt.sensor_index = kInvalidIndex;
         pkt.status = STATUS_INVALID_INDEX;
     } else {
@@ -146,7 +152,7 @@ void I2cProtocol::buildBulkReadings(uint8_t start_index) {
     pkt.total_sensors = manager_.count();
 
     if (start_index >= manager_.count()) {
-        last_error_ = ERR_BAD_SENSOR_IDX;
+        setError(REG_BULK_READINGS, ERR_BAD_SENSOR_IDX);
         pkt.entry_count = 0;
     } else {
         uint8_t ids[kBulkMaxEntries]{};
